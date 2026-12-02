@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BLD Simulator GUI</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>BLD Simulator</h1>
+      <p class="subtitle">Web Serial vezérlő a Pico firmware-hez</p>
+    </div>
+    <div class="connection">
+      <span id="connDot" class="dot offline"></span>
+      <span id="connText">Nincs kapcsolat</span>
+      <button id="connectBtn">Csatlakozás</button>
+      <button id="disconnectBtn" disabled>Bontás</button>
+    </div>
+  </header>
+
+  <div id="unsupported" class="notice hidden">
+    A Web Serial API nem érhető el ebben a böngészőben. Használj Chrome vagy
+    Edge böngészőt, és nyisd meg a GUI-t <strong>localhost</strong> címről.
+  </div>
+
+  <main class="layout">
+    <section class="panel status-panel">
+      <div class="panel-head">
+        <h2>Élő állapot</h2>
+        <span id="simState" class="pill">Szimuláció: ismeretlen</span>
+      </div>
+
+      <div class="cards">
+        <div class="card">
+          <span class="label">Médium</span>
+          <span id="stMedium" class="value">–</span>
+        </div>
+        <div class="card">
+          <span class="label">PWM bemenet (GP14)</span>
+          <span id="stPwm" class="value">–</span>
+        </div>
+        <div class="card">
+          <span class="label">PWM kimenet (GP15)</span>
+          <span id="stPwmOut" class="value">–</span>
+        </div>
+        <div class="card">
+          <span class="label">Input LED (GP17)</span>
+          <span id="stIn" class="value led">–</span>
+        </div>
+        <div class="card">
+          <span class="label">Output LED (GP16)</span>
+          <span id="stOut" class="value led">–</span>
+        </div>
+        <div class="card">
+          <span class="label">Supervisor</span>
+          <span id="stSup" class="value">–</span>
+          <span id="stSupDuty" class="subvalue">–</span>
+        </div>
+        <div class="card">
+          <span class="label">Controller</span>
+          <span id="stCon" class="value">–</span>
+          <span id="stConDuty" class="subvalue">–</span>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <div class="chart-legend">
+          <span class="sup">SUP</span>
+          <span class="con">CON</span>
+        </div>
+        <canvas id="chart" width="900" height="200"></canvas>
+      </div>
+
+      <div class="status-meta">
+        <span id="lastUpdate">Utolsó frissítés: –</span>
+      </div>
+    </section>
+
+    <section class="panel controls-panel">
+      <h2>Vezérlés</h2>
+
+      <div class="group">
+        <h3>PWM kimenet (GP14 → GP15)</h3>
+        <div class="row wrap">
+          <label class="field">
+            <span>Mód</span>
+            <select id="gp15Mode">
+              <option value="8" selected>ECHO (alap, GP14)</option>
+              <option value="9">CUSTOM (fix)</option>
+            </select>
+          </label>
+          <label class="field"><span>Frekvencia (Hz)</span><input id="gp15Freq" type="number" min="1" max="125000000" step="1" value="10000" disabled></label>
+          <label class="field"><span>Duty (%)</span><input id="gp15Duty" type="number" min="0" max="100" step="0.1" value="41" disabled></label>
+          <button id="applyPwmBtn" disabled>Alkalmaz PWM</button>
+        </div>
+        <p class="hint">Alapból a GP14-en mért PWM-et adja ki a GP15 (ECHO). CUSTOM módban a beírt frekvencia/duty. Csak a GP14/GP15 érintett, a DAC-okhoz nem nyúl. Alkalmazáskor a szimuláció röviden leáll/újraindul.</p>
+      </div>
+
+      <div class="group">
+        <h3>Szimuláció</h3>
+        <div class="row">
+          <button id="startBtn" disabled>Start</button>
+          <button id="stopBtn" disabled>Stop</button>
+          <button id="mainBtn" disabled>Főmenü</button>
+        </div>
+        <p class="hint">A Start a 3. menüt indítja, a Stop a <code>0</code> billentyűt küldi.</p>
+      </div>
+
+      <div class="group">
+        <h3>Médium</h3>
+        <div class="row">
+          <button data-medium="w" disabled>Water</button>
+          <button data-medium="b" disabled>Blood</button>
+          <button data-medium="a" disabled>Air</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <h3>Szimulált LED (GP18)</h3>
+        <div class="row">
+          <button data-simled="t" disabled>AUTO (1 Hz)</button>
+          <button data-simled="r" disabled>RED fix</button>
+          <button data-simled="g" disabled>GREEN fix</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <h3>GP16 / DAC forrás (10. menü)</h3>
+        <div class="row wrap">
+          <label class="field">
+            <span>GP16</span>
+            <select id="gp16Mode">
+              <option value="1">PASS (GP17)</option>
+              <option value="2">RED fix</option>
+              <option value="3">GREEN fix</option>
+              <option value="4">SIM (GP18)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>DAC forrás</span>
+            <select id="dacSource">
+              <option value="5">SIM (GP18)</option>
+              <option value="6" selected>INPUT (GP17)</option>
+              <option value="7">OUTPUT (GP16)</option>
+            </select>
+          </label>
+          <button id="applyModeBtn" disabled>Alkalmaz</button>
+        </div>
+        <p class="hint">Alkalmazáskor a szimuláció leáll, a 10. menü beállítása után újraindul.</p>
+      </div>
+
+      <div class="group">
+        <h3>Feszültség override (v menü)</h3>
+        <div class="override-grid">
+          <label class="field"><span>SUP RED</span><input id="supRed" type="number" min="0" max="3.3" step="0.01" value="0.00"></label>
+          <label class="field"><span>SUP GREEN</span><input id="supGreen" type="number" min="0" max="3.3" step="0.01" value="0.00"></label>
+          <label class="field"><span>CON RED</span><input id="conRed" type="number" min="0" max="3.3" step="0.01" value="0.00"></label>
+          <label class="field"><span>CON GREEN</span><input id="conGreen" type="number" min="0" max="3.3" step="0.01" value="0.00"></label>
+        </div>
+        <div class="row wrap">
+          <label class="check"><input id="supEnable" type="checkbox"> SUP override</label>
+          <label class="check"><input id="conEnable" type="checkbox"> CON override</label>
+        </div>
+        <div class="row">
+          <button id="applyOverrideBtn" disabled>Alkalmaz</button>
+          <button id="disableOverrideBtn" disabled>Kikapcsol</button>
+        </div>
+        <p class="hint">Csak a bejelölt kimenet(ek) override-a aktív; Alkalmazáskor csak a bejelölt oldal értékei kerülnek beállításra.</p>
+      </div>
+    </section>
+
+    <section class="panel terminal-panel">
+      <div class="panel-head">
+        <h2>CLI kimenet</h2>
+        <div class="row">
+          <label class="check"><input id="autoscroll" type="checkbox" checked> Autoscroll</label>
+          <button id="clearLogBtn">Törlés</button>
+        </div>
+      </div>
+      <pre id="terminal" class="terminal"></pre>
+    </section>
+  </main>
+
+  <script src="app.js?v=5"></script>
+</body>
+</html>
